@@ -273,35 +273,6 @@ class InMemDbPool {
       return [res, []];
     } catch (err: any) {
       if (cleanSql.toUpperCase().startsWith("SELECT")) {
-        // Fallback JavaScript filtering for in-memory queries when AlaSQL syntax differs from MySQL
-        try {
-          if (cleanSql.includes("scans WHERE waktu >= ?")) {
-            const allScans: any[] = alasql("SELECT * FROM scans");
-            const minWaktu = params[0] || "";
-            const filtered = allScans.filter(s => s.waktu >= minWaktu);
-            const map: { [tgl: string]: number } = {};
-            filtered.forEach(s => {
-              const tgl = (s.waktu || "").substring(0, 10);
-              map[tgl] = (map[tgl] || 0) + 1;
-            });
-            const res = Object.keys(map).map(tgl => ({ tgl, total: map[tgl] }));
-            return [res, []];
-          }
-          if (cleanSql.includes("scans WHERE waktu LIKE ?")) {
-            const allScans: any[] = alasql("SELECT * FROM scans");
-            const pattern = (params[0] || "").replace("%", "");
-            const filtered = allScans.filter(s => (s.waktu || "").startsWith(pattern));
-            const map: { [m: string]: number } = {};
-            filtered.forEach(s => {
-              const m = (s.waktu || "").substring(5, 7);
-              map[m] = (map[m] || 0) + 1;
-            });
-            const res = Object.keys(map).map(m => ({ m, total: map[m] }));
-            return [res, []];
-          }
-        } catch (fbErr) {
-          // Silent fallback
-        }
         return [[], []];
       }
       return [{ affectedRows: 0 }, []];
@@ -1081,6 +1052,7 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
     const info = getWIBDateTimeString();
     const todayYMD = info.ymd;
     const thisMonthYM = info.ym;
+    const currentYear = todayYMD.substring(0, 4);
 
     // Safe query helper
     const safeQuery = async (sql: string, params: any[] = []): Promise<any[]> => {
@@ -1092,30 +1064,31 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
       }
     };
 
-    // Fetch all records for memory aggregation to ensure 100% precision regardless of SQL engine differences
+    // 1. Fetch data for stats
     const allScans = await safeQuery("SELECT * FROM scans");
-    const allUsers = await safeQuery("SELECT * FROM users");
-    const allExpedisi = await safeQuery("SELECT * FROM expedisi");
+    const allUsers = await safeQuery("SELECT id, name, username, email FROM users");
+    const allExpedisi = await safeQuery("SELECT id, name FROM expedisi");
 
-    const todayScans = allScans.filter(s => (s && s.waktu && String(s.waktu).startsWith(todayYMD)));
-    const monthScans = allScans.filter(s => (s && s.waktu && String(s.waktu).startsWith(thisMonthYM)));
+    const todayScans = allScans.filter(s => s && s.waktu && String(s.waktu).startsWith(todayYMD));
+    const monthScans = allScans.filter(s => s && s.waktu && String(s.waktu).startsWith(thisMonthYM));
 
     const totalScanHariIni = todayScans.length;
     const totalScanBulanIni = monthScans.length;
     const totalUser = allUsers.length;
     const totalExpedisi = allExpedisi.length;
 
-    const scansInstanHariIni = todayScans.filter(s => {
+    let scansInstanHariIni = 0;
+    let scansRegulerHariIni = 0;
+    todayScans.forEach((s: any) => {
       const lay = (s.layanan || "").toString().toLowerCase().trim();
-      return lay === "instan";
-    }).length;
+      if (lay === "instan") {
+        scansInstanHariIni++;
+      } else if (lay === "regular" || lay === "reguler") {
+        scansRegulerHariIni++;
+      }
+    });
 
-    const scansRegulerHariIni = todayScans.filter(s => {
-      const lay = (s.layanan || "").toString().toLowerCase().trim();
-      return lay === "regular" || lay === "reguler";
-    }).length;
-
-    // User lookup map for display names
+    // 2. User lookup map for display names
     const userMapStats: { [key: string]: string } = {};
     if (Array.isArray(allUsers) && allUsers.length > 0) {
       allUsers.forEach((u: any) => {
@@ -1129,7 +1102,7 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
       });
     }
 
-    // Identify logged-in user from request query parameters
+    // 3. User-specific points for today
     const targetUserId = (req.query.userId as string || "").trim().toLowerCase();
     const targetUsername = (req.query.username as string || "").trim().toLowerCase();
     const targetName = (req.query.name as string || "").trim().toLowerCase();
@@ -1147,7 +1120,6 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
     if (targetName) loggedKeys.add(targetName);
     if (targetEmail) loggedKeys.add(targetEmail);
 
-    // Expand identifiers using matching user record from database
     const matchedUserObj = allUsers.find((u: any) => {
       if (!u) return false;
       const uId = String(u.id || "").toLowerCase();
@@ -1178,7 +1150,6 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
       if (matchedUserObj.email) loggedKeys.add(String(matchedUserObj.email).toLowerCase());
     }
 
-    // Filter today's scans specifically for the logged-in user to compute user-specific points
     const userTodayScans = todayScans.filter((s: any) => {
       if (loggedKeys.size === 0) return false;
 
@@ -1213,7 +1184,7 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
     const pointInstanHariIni = Math.floor(userScansInstanHariIni / 3) + (userScansInstanHariIni % 3 === 2 ? 1 : 0);
     const pointRegulerHariIni = userScansRegulerHariIni * 1;
 
-    // Scan Per Hari (last 7 days)
+    // 4. Scan Per Hari (last 7 days)
     const todayObj = new Date();
     const last7DaysMap: { [key: string]: number } = {};
     for (let i = 6; i >= 0; i--) {
@@ -1236,8 +1207,7 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
       total: last7DaysMap[k]
     }));
 
-    // Scan Per Bulan (current year)
-    const currentYear = todayYMD.substring(0, 4);
+    // 5. Scan Per Bulan (current year)
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
     const scanPerBulanMap: { [key: string]: number } = {
       "01": 0, "02": 0, "03": 0, "04": 0, "05": 0, "06": 0, "07": 0, "08": 0, "09": 0, "10": 0, "11": 0, "12": 0
@@ -1257,12 +1227,12 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
       total: scanPerBulanMap[k]
     }));
 
-    // Top Expedisi
+    // 6. Top Expedisi & Layanan
     const expCountMap: { [key: string]: number } = {};
     const layCountMap: { [key: string]: number } = {};
 
     allScans.forEach(s => {
-      if (s && s.expedisi && String(s.expedisi).trim()) {
+      if (s && s.expedisi && String(s.expedisi).trim() && String(s.expedisi).trim() !== "-") {
         const expName = String(s.expedisi).trim();
         expCountMap[expName] = (expCountMap[expName] || 0) + 1;
       }
@@ -1281,7 +1251,7 @@ app.get("/api/dashboard/stats", async (req: Request, res: Response) => {
       .map(k => ({ name: k, total: layCountMap[k] }))
       .sort((a, b) => b.total - a.total);
 
-    // Live Feed
+    // 7. Live Feed
     const sortedScans = [...allScans].sort((a, b) => {
       const timeA = String(a.waktu || "");
       const timeB = String(b.waktu || "");
@@ -1494,9 +1464,13 @@ app.post("/api/scans", async (req: Request, res: Response) => {
 
     await logActivity(resolvedUserName, `Berhasil scan resi logistik [${newScan.resi}] via Web Scanner`);
 
+    const [totalCountRows]: any = await p.query("SELECT COUNT(*) as count FROM scans");
+    const totalScansCount = Number(totalCountRows[0]?.count || totalCountRows[0]?.['COUNT(*)'] || 1);
+
     return res.status(201).json({
       message: "Scan Berhasil",
-      scan: newScan
+      scan: newScan,
+      totalScansCount
     });
   } catch (err: any) {
     console.error("[DB ERROR] Error in post scans endpoint:", err);

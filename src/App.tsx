@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Header from "./components/Header";
 import { getApiUrl } from "./lib/api";
 import Sidebar from "./components/Sidebar";
@@ -41,8 +41,12 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState("dashboard");
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
+  const isSyncingRef = useRef(false);
+
   // Synchronize client-side local database with server database to prevent data loss on ephemeral server recycles
   const syncDatabase = async (isInitial = false) => {
+    if (isSyncingRef.current) return;
+    isSyncingRef.current = true;
     try {
       const localDbStr = localStorage.getItem("logistik_db_v1");
       let clientDb = null;
@@ -71,10 +75,12 @@ export default function App() {
       }
     } catch (e) {
       // offline or server down, fail silently to prevent app crash
+    } finally {
+      isSyncingRef.current = false;
     }
   };
 
-  // Run database synchronization on startup and periodically (every 5 seconds)
+  // Run database synchronization on startup and periodically (every 30 seconds)
   useEffect(() => {
     // Initial sync sends clientDb to restore server state if recycled
     syncDatabase(true);
@@ -82,7 +88,7 @@ export default function App() {
     const interval = setInterval(() => {
       // Periodic syncs DO NOT send clientDb, they just fetch latest server state
       syncDatabase(false);
-    }, 5000);
+    }, 30000);
 
     return () => clearInterval(interval);
   }, []);

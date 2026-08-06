@@ -1012,29 +1012,31 @@ export default function HistoryView({ range, currentUser }: HistoryViewProps) {
             </tbody>
             
             {/* STRICT REQUIRED: Summary Footers in tfoot */}
-            <tfoot className="bg-slate-900 text-slate-100 border-t-2 border-slate-800">
-              <tr>
-                <td colSpan={4} className="px-5 py-4 font-bold text-slate-400 uppercase tracking-wider border-r border-slate-800 text-[10px]">
-                  Poin & Ringkasan Riwayat Scan (Filtered)
-                </td>
-                <td colSpan={2} className="px-5 py-4 border-r border-slate-800">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-slate-400 font-medium">Total Scan Instan: <strong className="text-amber-400 font-mono text-sm pl-1">{stats.instanCount}</strong> resi</span>
-                    <span className="text-slate-400 font-medium">Total Scan Reguler: <strong className="text-blue-400 font-mono text-sm pl-1">{stats.regulerCount}</strong> resi</span>
-                  </div>
-                </td>
-                <td colSpan={isAdmin ? 3 : 2} className="px-5 py-4">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-slate-400 font-medium">Poin Instan (3 Resi = 1 Poin, sisa 2 = 1 Poin): <strong className="text-amber-400 font-mono text-sm pl-1">{stats.instanPoints} Pts</strong></span>
-                    <span className="text-slate-400 font-medium">Poin Reguler (1 Resi = 1 Poin): <strong className="text-emerald-400 font-mono text-sm pl-1">{stats.regulerPoints} Pts</strong></span>
-                    <div className="border-t border-slate-800 mt-1 pt-1 text-xs text-white font-bold flex justify-between items-center">
-                      <span>Grand Total Poin:</span>
-                      <span className="text-emerald-400 text-sm font-mono">{stats.instanPoints + stats.regulerPoints} Pts</span>
+            {!isAdmin && (
+              <tfoot className="bg-slate-900 text-slate-100 border-t-2 border-slate-800">
+                <tr>
+                  <td colSpan={4} className="px-5 py-4 font-bold text-slate-400 uppercase tracking-wider border-r border-slate-800 text-[10px]">
+                    Poin & Ringkasan Riwayat Scan (Filtered)
+                  </td>
+                  <td colSpan={2} className="px-5 py-4 border-r border-slate-800">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-slate-400 font-medium">Total Scan Instan: <strong className="text-amber-400 font-mono text-sm pl-1">{stats.instanCount}</strong> resi</span>
+                      <span className="text-slate-400 font-medium">Total Scan Reguler: <strong className="text-blue-400 font-mono text-sm pl-1">{stats.regulerCount}</strong> resi</span>
                     </div>
-                  </div>
-                </td>
-              </tr>
-            </tfoot>
+                  </td>
+                  <td colSpan={2} className="px-5 py-4">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-slate-400 font-medium">Poin Instan (3 Resi = 1 Poin, sisa 2 = 1 Poin): <strong className="text-amber-400 font-mono text-sm pl-1">{stats.instanPoints} Pts</strong></span>
+                      <span className="text-slate-400 font-medium">Poin Reguler (1 Resi = 1 Poin): <strong className="text-emerald-400 font-mono text-sm pl-1">{stats.regulerPoints} Pts</strong></span>
+                      <div className="border-t border-slate-800 mt-1 pt-1 text-xs text-white font-bold flex justify-between items-center">
+                        <span>Grand Total Poin:</span>
+                        <span className="text-emerald-400 text-sm font-mono">{stats.instanPoints + stats.regulerPoints} Pts</span>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
 
@@ -1117,35 +1119,37 @@ export default function HistoryView({ range, currentUser }: HistoryViewProps) {
           )}
 
           {/* Mobile Footer Stats Summary Card */}
-          <div className="bg-slate-900 text-slate-100 p-4 space-y-3.5 border-t border-slate-800">
-            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Poin & Ringkasan Riwayat Scan (Filtered)
-            </h4>
-            <div className="grid grid-cols-2 gap-3 text-[11px]">
-              <div className="space-y-1">
-                <span className="text-slate-400 block font-medium">Scan Instan</span>
-                <strong className="text-amber-400 font-mono text-sm">{stats.instanCount}</strong> <span className="text-slate-400">resi</span>
+          {!isAdmin && (
+            <div className="bg-slate-900 text-slate-100 p-4 space-y-3.5 border-t border-slate-800">
+              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                Poin & Ringkasan Riwayat Scan (Filtered)
+              </h4>
+              <div className="grid grid-cols-2 gap-3 text-[11px]">
+                <div className="space-y-1">
+                  <span className="text-slate-400 block font-medium">Scan Instan</span>
+                  <strong className="text-amber-400 font-mono text-sm">{stats.instanCount}</strong> <span className="text-slate-400">resi</span>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-slate-400 block font-medium">Scan Reguler</span>
+                  <strong className="text-blue-400 font-mono text-sm">{stats.regulerCount}</strong> <span className="text-slate-400">resi</span>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-slate-400 block font-medium">Poin Instan</span>
+                  <strong className="text-amber-400 font-mono text-sm">{stats.instanPoints} Pts</strong>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-slate-400 block font-medium">Poin Reguler</span>
+                  <strong className="text-emerald-400 font-mono text-sm">{stats.regulerPoints} Pts</strong>
+                </div>
               </div>
-              <div className="space-y-1">
-                <span className="text-slate-400 block font-medium">Scan Reguler</span>
-                <strong className="text-blue-400 font-mono text-sm">{stats.regulerCount}</strong> <span className="text-slate-400">resi</span>
-              </div>
-              <div className="space-y-1">
-                <span className="text-slate-400 block font-medium">Poin Instan</span>
-                <strong className="text-amber-400 font-mono text-sm">{stats.instanPoints} Pts</strong>
-              </div>
-              <div className="space-y-1">
-                <span className="text-slate-400 block font-medium">Poin Reguler</span>
-                <strong className="text-emerald-400 font-mono text-sm">{stats.regulerPoints} Pts</strong>
+              <div className="border-t border-slate-800/80 pt-3 flex items-center justify-between text-xs">
+                <span className="text-white font-bold">Grand Total Poin:</span>
+                <span className="text-emerald-400 text-sm font-extrabold font-mono bg-emerald-950/40 px-2.5 py-1 rounded border border-emerald-900/30">
+                  {stats.instanPoints + stats.regulerPoints} Pts
+                </span>
               </div>
             </div>
-            <div className="border-t border-slate-800/80 pt-3 flex items-center justify-between text-xs">
-              <span className="text-white font-bold">Grand Total Poin:</span>
-              <span className="text-emerald-400 text-sm font-extrabold font-mono bg-emerald-950/40 px-2.5 py-1 rounded border border-emerald-900/30">
-                {stats.instanPoints + stats.regulerPoints} Pts
-              </span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Pagination bar */}

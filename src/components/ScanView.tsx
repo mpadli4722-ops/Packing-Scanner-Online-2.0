@@ -263,12 +263,7 @@ export default function ScanView({ currentUser, onScanSuccess }: ScanViewProps) 
           try {
             const token = await getAccessToken();
             if (token) {
-              const currentCountRes = await fetch(getApiUrl("/api/scans"));
-              let totalScansCount = 1;
-              if (currentCountRes.ok) {
-                const allScansList = await currentCountRes.json();
-                totalScansCount = allScansList.length;
-              }
+              const totalScansCount = data.totalScansCount || 1;
               const sheetSuccess = await appendScanRowToSheet(token, spreadsheetId, data.scan, totalScansCount);
               if (sheetSuccess) {
                 showToast("success", "Scan Disimpan & Disinkronisasi ke Google Sheets!");

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getApiUrl } from "../lib/api";
 import { 
   Scan, 
@@ -12,7 +12,7 @@ import {
   Clock,
   ArrowRight
 } from "lucide-react";
-import { DashboardStats } from "../types";
+import { DashboardStats, UserRole } from "../types";
 
 interface DashboardViewProps {
   onScanClick: () => void;
@@ -21,6 +21,7 @@ interface DashboardViewProps {
     name?: string;
     username?: string;
     email?: string;
+    role?: UserRole | string;
   } | null;
 }
 
@@ -30,7 +31,12 @@ export default function DashboardView({ onScanClick, currentUser }: DashboardVie
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const isFetchingRef = useRef(false);
+
   const fetchStats = async (isSilent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
     if (!isSilent) setLoading(true);
     else setRefreshing(true);
     
@@ -55,13 +61,14 @@ export default function DashboardView({ onScanClick, currentUser }: DashboardVie
     } finally {
       setLoading(false);
       setRefreshing(false);
+      isFetchingRef.current = false;
     }
   };
 
   useEffect(() => {
     fetchStats();
-    // Poll stats every 2 seconds for real-time live feed updates!
-    const interval = setInterval(() => fetchStats(true), 2000);
+    // Poll stats every 10 seconds for real-time updates without overloading the server
+    const interval = setInterval(() => fetchStats(true), 10000);
     return () => clearInterval(interval);
   }, [currentUser?.id, currentUser?.username, currentUser?.name]);
 
@@ -74,6 +81,11 @@ export default function DashboardView({ onScanClick, currentUser }: DashboardVie
     );
   }
 
+  const isAdmin = currentUser?.role && (
+    currentUser.role.toLowerCase() === "administrator" ||
+    currentUser.role.toLowerCase() === "admin"
+  );
+
   const cardData = [
     { title: "Scan Hari Ini", value: stats?.totalScanHariIni ?? 0, icon: Scan, desc: "Paket discan hari ini", colorClass: "bg-blue-100 text-blue-600" },
     { title: "Scan Bulan Ini", value: stats?.totalScanBulanIni ?? 0, icon: Calendar, desc: "Paket discan bulan ini", colorClass: "bg-emerald-100 text-emerald-600" },
@@ -82,8 +94,10 @@ export default function DashboardView({ onScanClick, currentUser }: DashboardVie
     
     { title: "Scan Instan", value: stats?.scansInstanHariIni ?? 0, icon: Zap, desc: "Layanan Instan", colorClass: "bg-amber-100 text-amber-600" },
     { title: "Scan Reguler", value: stats?.scansRegulerHariIni ?? 0, icon: Layers, desc: "Layanan Regular", colorClass: "bg-teal-100 text-teal-600" },
-    { title: "Point Instan", value: `${stats?.pointInstanHariIni ?? 0} Pts`, icon: Award, desc: "3 Resi = 1 Pt (Sisa 2 = 1 Pt)", colorClass: "bg-rose-100 text-rose-600" },
-    { title: "Point Reguler", value: `${stats?.pointRegulerHariIni ?? 0} Pts`, icon: Award, desc: "1 Resi = 1 Point", colorClass: "bg-purple-100 text-purple-600" },
+    ...(!isAdmin ? [
+      { title: "Point Instan", value: `${stats?.pointInstanHariIni ?? 0} Pts`, icon: Award, desc: "3 Resi = 1 Pt (Sisa 2 = 1 Pt)", colorClass: "bg-rose-100 text-rose-600" },
+      { title: "Point Reguler", value: `${stats?.pointRegulerHariIni ?? 0} Pts`, icon: Award, desc: "1 Resi = 1 Point", colorClass: "bg-purple-100 text-purple-600" },
+    ] : [])
   ];
 
   // Helper values for custom SVG charts
